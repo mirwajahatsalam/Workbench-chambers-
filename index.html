@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Chambers" />
+  <meta name="theme-color" content="#0F1B2D" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>Chambers Workbench — ADJ Poonch</title>
+  <style>
+    :root {
+      --navy: #0F1B2D;
+      --ivory: #FAF8F3;
+      --card: #FFFFFF;
+      --gold: #B8913D;
+      --slate: #4A5568;
+      --border: #E2DDD2;
+      --danger: #9B2C2C;
+      --success: #276749;
+      --safe-bottom: env(safe-area-inset-bottom, 12px);
+      --safe-top: env(safe-area-inset-top, 12px);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--ivory); color: #1A202C;
+      padding-bottom: calc(74px + var(--safe-bottom));
+    }
+    /* Lock Screen */
+    #lockScreen {
+      position: fixed; inset: 0; background: var(--navy); color: #FFF;
+      z-index: 9999; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; padding: 24px;
+    }
+    #lockScreen.hidden { display: none; }
+    .lock-badge {
+      width: 68px; height: 68px; border-radius: 18px; border: 2px solid var(--gold);
+      display: flex; align-items: center; justify-content: center;
+      font-family: Georgia, serif; font-size: 26px; color: var(--gold); margin-bottom: 16px;
+    }
+    .pin-dots { display: flex; gap: 14px; margin: 18px 0 26px; }
+    .pin-dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--gold); }
+    .pin-dot.filled { background: var(--gold); }
+    .keypad { display: grid; grid-template-columns: repeat(3, 72px); gap: 14px; }
+    .key {
+      height: 60px; border-radius: 30px; border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.08); color: #FFF; font-size: 22px; font-weight: 500;
+    }
+    .key:active { background: rgba(201,162,75,0.35); }
+    #lockMsg { color: #FBD38D; font-size: 13px; min-height: 20px; margin-bottom: 8px; }
+
+    /* Header */
+    header {
+      background: var(--navy); color: #FFF;
+      padding: calc(14px + var(--safe-top)) 16px 14px;
+      border-bottom: 2px solid var(--gold);
+      display: flex; justify-content: space-between; align-items: center;
+      position: sticky; top: 0; z-index: 100;
+    }
+    header h1 { margin: 0; font-family: Georgia, serif; font-size: 17px; letter-spacing: 0.3px; }
+    header p { margin: 2px 0 0; font-size: 11px; color: #CBD5E0; }
+    .lock-btn {
+      background: rgba(255,255,255,0.12); color: #FFF; border: 1px solid var(--gold);
+      padding: 6px 11px; border-radius: 8px; font-size: 12px;
+    }
+
+    /* Main Content */
+    main { padding: 14px; max-width: 780px; margin: 0 auto; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px; margin-bottom: 14px;
+      box-shadow: 0 1px 3px rgba(15,27,45,0.05);
+    }
+    .card h2 {
+      margin: 0 0 10px; font-family: Georgia, serif; font-size: 15px;
+      color: var(--navy); border-bottom: 1px solid var(--border); padding-bottom: 6px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    label { display: block; font-size: 12px; font-weight: 600; color: var(--slate); margin: 10px 0 4px; }
+    input, select, textarea {
+      width: 100%; padding: 10px; border: 1px solid #CBD5E0; border-radius: 8px;
+      font-size: 14px; background: #FFFEFA; color: #1A202C;
+    }
+    textarea { min-height: 92px; resize: vertical; line-height: 1.45; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    button.primary {
+      background: var(--navy); color: #FFF; border: none; padding: 10px 14px;
+      border-radius: 8px; font-size: 13px; font-weight: 600; flex: 1;
+    }
+    button.gold {
+      background: var(--gold); color: #FFF; border: none; padding: 10px 14px;
+      border-radius: 8px; font-size: 13px; font-weight: 600; flex: 1;
+    }
+    button.outline {
+      background: #FFF; color: var(--navy); border: 1px solid var(--navy);
+      padding: 10px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; flex: 1;
+    }
+    button.danger {
+      background: var(--danger); color: #FFF; border: none; padding: 10px 14px;
+      border-radius: 8px; font-size: 13px; font-weight: 600;
+    }
+    .preview-box {
+      font-family: "Times New Roman", Times, serif; font-size: 13px; line-height: 1.5;
+      background: #FFFDF7; border: 1px dashed var(--gold); border-radius: 8px;
+      padding: 14px; white-space: pre-wrap; margin-top: 10px; word-break: break-word;
+    }
+    .pill {
+      display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 11px;
+      font-weight: 600; background: #EDF2F7; color: var(--navy);
+    }
+    .status-note { font-size: 12px; color: var(--success); margin-top: 8px; min-height: 16px; }
+    .progress-bar { height: 8px; background: #E2E8F0; border-radius: 99px; overflow: hidden; margin: 8px 0 12px; }
+    .progress-fill { height: 100%; background: var(--gold); width: 0%; transition: width 0.25s; }
+    .check-item {
+      display: flex; align-items: flex-start; gap: 10px; padding: 9px 0;
+      border-bottom: 1px solid #F0ECE1; font-size: 13px;
+    }
+    .check-item input[type="checkbox"] { width: 18px; height: 18px; margin-top: 2px; flex-shrink: 0; }
+    .table-wrap { overflow-x: auto; }
+    table.mini { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+    table.mini th, table.mini td { border: 1px solid var(--border); padding: 6px; text-align: left; }
+    table.mini th { background: #F4F1E8; color: var(--navy); }
+    .search-box { margin-bottom: 10px; background: #F8F6F0; }
+
+    /* Bottom iOS Tab Bar */
+    nav.tabbar {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: rgba(255,255,255,0.96); backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      padding: 6px 4px calc(6px + var(--safe-bottom)); z-index: 200;
+    }
+    nav.tabbar button {
+      background: none; border: none; color: #718096; font-size: 10px;
+      font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    }
+    nav.tabbar button.active { color: var(--navy); }
+    nav.tabbar .ico { font-size: 18px; }
+
+    @media print {
+      header, nav.tabbar, #lockScreen, .no-print { display: none !important; }
+      body { padding: 0; background: #FFF; }
+      .card { border: none; box-shadow: none; padding: 0; }
+      .preview-box { border: none; padding: 0; font-size: 12pt; line-height: 1.5; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Local PIN Lock Overlay -->
+  <div id="lockScreen">
+    <div class="lock-badge">CW</div>
+    <h2 style="margin:0;font-family:Georgia,serif;font-weight:500;">Chambers Workbench</h2>
+    <p id="lockSub" style="font-size:12px;color:#CBD5E0;margin:6px 0 0;">Enter 4-digit local PIN</p>
+    <div class="pin-dots" id="pinDots">
+      <div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div>
+    </div>
+    <div id="lockMsg"></div>
+    <div class="keypad">
+      <button class="key" onclick="pressPin('1')">1</button>
+      <button class="key" onclick="pressPin('2')">2</button>
+      <button class="key" onclick="pressPin('3')">3</button>
+      <button class="key" onclick="pressPin('4')">4</button>
+      <button class="key" onclick="pressPin('5')">5</button>
+      <button class="key" onclick="pressPin('6')">6</button>
+      <button class="key" onclick="pressPin('7')">7</button>
+      <button class="key" onclick="pressPin('8')">8</button>
+      <button class="key" onclick="pressPin('9')">9</button>
+      <button class="key" onclick="clearPin()" style="font-size:14px;">Clear</button>
+      <button class="key" onclick="pressPin('0')">0</button>
+      <button class="key" onclick="backPin()" style="font-size:16px;">⌫</button>
+    </div>
+  </div>
+
+  <header>
+    <div>
+      <h1>Chambers Workbench</h1>
+      <p>ADJ Poonch • UID: JK-00162 • Offline Vault</p>
+    </div>
+    <button class="lock-btn" onclick="lockApp()">Lock</button>
+  </header>
+
+  <main>
+    <!-- TAB 1: CHAMBERS WORKBENCH -->
+    <section id="tab-chambers" class="tab-panel active">
+      <div class="card no-print">
+        <h2>Interim Order &amp; Chronology Drafter</h2>
+        <label>Court / Special Jurisdiction</label>
+        <select id="courtType">
+          <option value="IN THE COURT OF ADDITIONAL DISTRICT &amp; SESSIONS JUDGE, POONCH">Additional District &amp; Sessions Judge, Poonch</option>
+          <option value="IN THE SPECIAL COURT UNDER PREVENTION OF CORRUPTION ACT, POONCH">Special Court — Prevention of Corruption Act</option>
+          <option value="IN THE SPECIAL COURT UNDER NDPS ACT (SEC. 36), POONCH">Special Court — NDPS Act (Sec. 36)</option>
+          <option value="IN THE DESIGNATED SPECIAL COURT UNDER UAPA / NIA, POONCH">Designated Special Court — UAPA / NIA</option>
+          <option value="IN THE MOTOR ACCIDENTS CLAIMS TRIBUNAL (MACT), POONCH">Presiding Officer — MACT, Poonch</option>
+        </select>
+        <div class="row2">
+          <div><label>File / Case No.</label><input id="caseNo" placeholder="e.g., 56/Suit or 04/Challan" /></div>
+          <div><label>CNR No.</label><input id="cnrNo" placeholder="e.g., JKPN020001582023" /></div>
+        </div>
+        <label>Case Title</label>
+        <input id="caseTitle" placeholder="Petitioner / State v. Respondent / Accused" />
+        <div class="row2">
+          <div><label>Order Date</label><input id="orderDate" type="date" /></div>
+          <div><label>Next Listing Date</label><input id="nextDate" type="date" /></div>
+        </div>
+        <label>Mode</label>
+        <select id="draftMode">
+          <option value="interim">Interim Order (Criminal Section Sirishta)</option>
+          <option value="chronology">Signature Judgment Skeleton (2-Para Chronology)</option>
+        </select>
+        <label>Dictated Directions / Case Record Notes</label>
+        <textarea id="directions" placeholder="Enter rough directions, caveat discharge, notice, or chronological dates/facts..."></textarea>
+        <div class="btn-row">
+          <button class="primary" onclick="generateDraft()">Generate Draft</button>
+          <button class="outline" onclick="anonymizeInput()">Mask Names/FIRs</button>
+        </div>
+        <div class="btn-row">
+          <button class="gold" onclick="exportWord()">Export .DOC</button>
+          <button class="outline" onclick="copyDraft()">Copy Draft</button>
+          <button class="outline" onclick="window.print()">Print / PDF</button>
+        </div>
+        <div id="draftStatus" class="status-note"></div>
+      </div>
+
+      <div class="card">
+        <h2>Live Court Preview <span class="pill">TNR 12pt • Legal</span></h2>
+        <div id="previewBox" class="preview-box">Tap "Generate Draft" to render your formatted order or signature judgment chronology here.</div>
+      </div>
+    </section>
+
+    <!-- TAB 2: PHD CPC TRACKER -->
+    <section id="tab-phd" class="tab-panel">
+      <div class="card">
+        <h2>PhD CPC Empirical Vault (UILS, Chandigarh Univ.)</h2>
+        <p style="font-size:12px;color:var(--slate);margin-top:0;">Procedural Fairness &amp; Closure of Defences — Order VIII Rule 1 &amp; Order XVII CPC.</p>
+        <div class="row2">
+          <div>
+            <label>District</label>
+            <select id="phdDistrict">
+              <option>Srinagar</option><option>Anantnag</option><option>Baramulla</option>
+              <option>Budgam</option><option>Pulwama</option><option>Bandipora</option>
+            </select>
+          </div>
+          <div>
+            <label>Provision</label>
+            <select id="phdProv">
+              <option>Order VIII Rule 1 CPC</option>
+              <option>Order XVII Rule 1 CPC</option>
+              <option>Order XVII Rule 2/3 CPC</option>
+            </select>
+          </div>
+        </div>
+        <div class="row2">
+          <div><label>Total Cases Coded</label><input id="phdTotal" type="number" min="0" placeholder="e.g., 45" /></div>
+          <div><label>Defence Closed / Costs</label><input id="phdClosed" type="number" min="0" placeholder="e.g., 12" /></div>
+        </div>
+        <label>SPR / Field Observation Note</label>
+        <input id="phdNote" placeholder="Key trend, adjournment cause, or citation..." />
+        <div class="btn-row">
+          <button class="primary" onclick="addPhdRow()">Log Entry</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Coded District Summary</h2>
+        <input id="phdSearch" class="search-box" placeholder="Search district, provision, or note..." oninput="loadPhd()" />
+        <div class="table-wrap">
+          <table class="mini">
+            <thead><tr><th>District</th><th>Provision</th><th>Total</th><th>Closed</th><th>Note</th></tr></thead>
+            <tbody id="phdTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: HJS LDCE 2027 -->
+    <section id="tab-ldce" class="tab-panel">
+      <div class="card">
+        <h2>HJS LDCE 2027 Revision Dashboard</h2>
+        <p style="font-size:12px;color:var(--slate);margin-top:0;">Notification No. 1142 of 2024/RG — High Court of J&amp;K and Ladakh (24-Topic Syllabus).</p>
+        <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:600;">
+          <span>Syllabus Progress</span>
+          <span id="ldceStats">0 / 12 Modules</span>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" id="ldceProgress"></div></div>
+        <input id="ldceSearch" class="search-box" placeholder="Filter modules (e.g., CPC, NDPS, UAPA)..." oninput="renderLdce()" />
+        <div id="ldceChecklist"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: VAULT & BACKUP -->
+    <section id="tab-vault" class="tab-panel">
+      <div class="card">
+        <h2>Local Privacy Vault &amp; Backup</h2>
+        <p style="font-size:12px;color:var(--slate);margin-top:0;">All data stays strictly inside this browser's localStorage. Export a JSON backup periodically so iOS never clears your work.</p>
+        <div class="btn-row">
+          <button class="primary" onclick="exportBackup()">Export JSON Backup</button>
+          <button class="outline" onclick="document.getElementById('importFile').click()">Restore JSON</button>
+          <input type="file" id="importFile" accept=".json" style="display:none" onchange="importBackup(event)" />
+        </div>
+        <div class="btn-row">
+          <button class="outline" onclick="resetPinPrompt()">Change Local PIN</button>
+          <button class="danger" onclick="clearAllData()">Wipe Vault</button>
+        </div>
+        <p id="vaultStatus" class="status-note"></p>
+      </div>
+      <div class="card">
+        <h2>iOS Setup Check</h2>
+        <ul style="font-size:12px;color:var(--slate);padding-left:18px;margin:0;line-height:1.6;">
+          <li>Service Worker status: <strong id="swStatus">Checking...</strong></li>
+          <li>Mode: <strong>Offline Client-Side</strong></li>
+          <li>To install: Safari Share Icon → <strong>Add to Home Screen</strong></li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabbar">
+    <button class="active" onclick="switchTab('chambers', this)"><span class="ico">⚖️</span>Chambers</button>
+    <button onclick="switchTab('phd', this)"><span class="ico">📚</span>PhD CPC</button>
+    <button onclick="switchTab('ldce', this)"><span class="ico">🎯</span>LDCE 2027</button>
+    <button onclick="switchTab('vault', this)"><span class="ico">🔐</span>Vault</button>
+  </nav>
+
+  <script>
+    // --- Register Service Worker ---
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      navigator.serviceWorker.register('./sw.js')
+        .then(() => { document.getElementById('swStatus').textContent = 'Active (Offline Ready)'; })
+        .catch(() => { document.getElementById('swStatus').textContent = 'Local File Mode'; });
+    } else {
+      document.getElementById('swStatus').textContent = 'Local HTTP / File Mode (No SW)';
+    }
+
+    // --- Default State ---
+    const LDCE_TOPICS = [
+      'Module 1: Constitution of India — Art. 14, 19, 21, 226, 227 & Judicial Independence',
+      'Module 2: CPC Part I — Jurisdiction, Res Judicata, Plaint Return/Rejection, Written Statement (O.VIII R.1)',
+      'Module 3: CPC Part II — Execution (Sec 47, O.XXI R.97-101), Injunctions (O.XXXIX), O.XLI R.27, Sec 100 & Commercial Courts Act',
+      'Module 4: BNSS / Cr.P.C. — Investigation, Default Bail, Remand, Cognizance & Sec. 313/342 Examination',
+      'Module 5: BNS / IPC — Offences Against State, Body, Property & Vicarious Liability',
+      'Module 6: BSA / Evidence Act — Electronic Evidence, Confessions, Dying Declarations & Cross-Exam',
+      'Module 7: Prevention of Corruption Act — Sanction (Sec. 19), Trap Evidence & Presumptions',
+      'Module 8: NDPS Act — Sec. 36 Special Court, Sec. 42/50/52A Compliance & Bail (Sec. 37)',
+      'Module 9: UAPA / NIA — Sec. 43D(5) Bail, Sec. 45 Sanction & Protected Witnesses',
+      'Module 10: Motor Vehicles Act — Sec. 159 FAR/IAR, Multiplier, Future Prospects & Pay/Recover',
+      'Module 11: Specific Relief Act & Transfer of Property Act — Injunctions, Lis Pendens & Mortgages',
+      'Module 12: Judgment Writing, Judicial Ethics & Recent 2025-2026 SC / J&K HC Rulings'
+    ];
+
+    // --- Helpers ---
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+    function flashStatus(id, msg) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = msg;
+      setTimeout(() => { if (el.textContent === msg) el.textContent = ''; }, 3000);
+    }
+
+    // --- Safe Local PIN Lock (SHA-256 + HTTP Fallback) ---
+    let enteredPin = '';
+    let isSettingPin = !localStorage.getItem('cw_pin_hash');
+
+    async function sha256(str) {
+      if (window.crypto && window.crypto.subtle) {
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+      let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+      for (let i = 0; i < str.length; i++) {
+        const ch = str.charCodeAt(i);
+        h1 = Math.imul(h1 ^ ch, 2654435761);
+        h2 = Math.imul(h2 ^ ch, 1597334677);
+      }
+      h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+      h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+      return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0');
+    }
+    function updateLockUI() {
+      document.getElementById('lockSub').textContent = isSettingPin
+        ? 'Create a 4-digit local PIN for this device'
+        : 'Enter your 4-digit local PIN';
+      document.querySelectorAll('#pinDots .pin-dot').forEach((d, i) => {
+        d.classList.toggle('filled', i < enteredPin.length);
+      });
+    }
+    async function pressPin(num) {
+      if (enteredPin.length >= 4) return;
+      enteredPin += num;
+      updateLockUI();
+      if (enteredPin.length === 4) {
+        const hash = await sha256(enteredPin);
+        if (isSettingPin) {
+          localStorage.setItem('cw_pin_hash', hash);
+          isSettingPin = false;
+          enteredPin = '';
+          document.getElementById('lockScreen').classList.add('hidden');
+          document.getElementById('lockMsg').textContent = '';
+        } else if (hash === localStorage.getItem('cw_pin_hash')) {
+          enteredPin = '';
+          document.getElementById('lockScreen').classList.add('hidden');
+          document.getElementById('lockMsg').textContent = '';
+        } else {
+          document.getElementById('lockMsg').textContent = 'Incorrect PIN. Try again.';
+          enteredPin = '';
+          setTimeout(updateLockUI, 220);
+        }
+      }
+    }
+    function clearPin() { enteredPin = ''; updateLockUI(); }
+    function backPin() { enteredPin = enteredPin.slice(0, -1); updateLockUI(); }
+    function lockApp() { enteredPin = ''; updateLockUI(); document.getElementById('lockScreen').classList.remove('hidden'); }
+    function resetPinPrompt() {
+      if (confirm('Reset your local 4-digit PIN now?')) {
+        localStorage.removeItem('cw_pin_hash');
+        isSettingPin = true;
+        lockApp();
+      }
+    }
+    updateLockUI();
+
+    // --- Tab Navigation ---
+    function switchTab(name, btn) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.getElementById('tab-' + name).classList.add('active');
+      document.querySelectorAll('nav.tabbar button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+
+    // --- IST-Accurate Local Date Default ---
+    const now = new Date();
+    const localISO = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    document.getElementById('orderDate').value = localISO;
+
+    function anonymizeInput() {
+      let text = document.getElementById('directions').value;
+      text = text.replace(/FIR\s*No\.?\s*\d+\/\d+/gi, '[FIR_NO]');
+      text = text.replace(/JK[A-Z]{2}\d{10,}/g, '[CNR_NO]');
+      text = text.replace(/\b\d{10}\b/g, '[PHONE_REDACTED]');
+      text = text.replace(/\bbench secretary\b/gi, 'criminal section sirishta');
+      document.getElementById('directions').value = text;
+      flashStatus('draftStatus', 'Masked FIR/CNR/phone patterns and enforced sirishta terminology.');
+    }
+
+    function generateDraft() {
+      const court = document.getElementById('courtType').value;
+      const caseNo = document.getElementById('caseNo').value || '____/2026';
+      const cnr = document.getElementById('cnrNo').value || 'JKPN____________';
+      const title = document.getElementById('caseTitle').value || '[Title]';
+      const oDate = document.getElementById('orderDate').value || '';
+      const nDate = document.getElementById('nextDate').value || '____';
+      const mode = document.getElementById('draftMode').value;
+      let dir = (document.getElementById('directions').value || '[Enter dictated directions]').replace(/\bbench secretary\b/gi, 'criminal section sirishta');
+
+      let out = `${court}\n` +
+        `------------------------------------------------------------\n` +
+        `File No.: ${caseNo}          CNR No.: ${cnr}\n` +
+        `Title: ${title}\n` +
+        `Order Date: ${oDate}         Next Listing: ${nDate}\n` +
+        `------------------------------------------------------------\n\n`;
+
+      if (mode === 'interim') {
+        out += `ORDER\n\n` +
+          `1. File taken up today. Heard learned counsel for the parties present.\n\n` +
+          `2. ${dir}\n\n` +
+          `3. Criminal section sirishta shall update the record, issue necessary process/notice as directed, and place the file before the Court on ${nDate}.\n\n`;
+      } else {
+        out += `JUDGMENT SKELETON (SIGNATURE FORMAT)\n\n` +
+          `1. TRIAL CHRONOLOGY (Post-Charge Sheet & Judicial Orders):\n` +
+          `[Single concise paragraph tracking presentation of charge sheet, registration, appearance, framing of charge, PW examination dates, Sec. 313/342 examination, and final submissions.]\n\n` +
+          `2. INVESTIGATIVE CHRONOLOGY:\n` +
+          `[Single flowing paragraph narrating FIR, spot inspection, seizure, memos, FSL/CDR, sanction, and challan filing bit by bit based on record below.]\n\n` +
+          `NOTES / RAW INPUT:\n${dir}\n\n` +
+          `3. QUESTIONS FOR DETERMINATION (Neutral & Unbiased):\n` +
+          `   (a) Whether the prosecution has established the foundational facts beyond reasonable doubt?\n` +
+          `   (b) Whether mandatory statutory compliance and requisite sanction stand proved?\n\n` +
+          `4. VERIFICATION AUDIT:\n` +
+          `   [ ] All Exhibit numbers verified   [ ] Sanction order dated & proved   [ ] No prejudging language\n\n`;
+      }
+
+      out += `\n                                  (Mir Wajahat)\n` +
+             `                      Additional District & Sessions Judge,\n` +
+             `                                    Poonch\n` +
+             `                             (U.I.D.: JK-00162)`;
+
+      document.getElementById('previewBox').textContent = out;
+      localStorage.setItem('cw_last_draft', out);
+      flashStatus('draftStatus', 'Draft generated and saved locally.');
+    }
+
+    function copyDraft() {
+      const text = document.getElementById('previewBox').textContent;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text)
+          .then(() => flashStatus('draftStatus', 'Draft copied to clipboard.'))
+          .catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        flashStatus('draftStatus', 'Draft copied to clipboard.');
+      } catch (e) {
+        flashStatus('draftStatus', 'Tap and hold preview text to copy.');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function exportWord() {
+      const raw = document.getElementById('previewBox').textContent;
+      const safe = escapeHtml(raw);
+      const html = `<html><head><meta charset="utf-8"><style>
+        @page { size: 8.5in 14in; margin: 1in 1in 1in 1.75in; }
+        body { font-family: "Times New Roman", serif; font-size: 12pt; line-height: 1.5; text-align: justify; }
+        pre { font-family: "Times New Roman", serif; font-size: 12pt; white-space: pre-wrap; margin: 0; }
+      </style></head><body><pre>${safe}</pre></body></html>`;
+      const blob = new Blob(['\ufeff', html], { type: 'application/msword' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Chambers_Order_${document.getElementById('orderDate').value || 'draft'}.doc`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+      flashStatus('draftStatus', 'Exported legal-size .DOC file.');
+    }
+
+    // --- PhD CPC Tracker with Search ---
+    function loadPhd() {
+      const q = (document.getElementById('phdSearch').value || '').toLowerCase();
+      const rows = JSON.parse(localStorage.getItem('cw_phd_rows') || '[]').filter(r =>
+        !q || `${r.d} ${r.p} ${r.n}`.toLowerCase().includes(q)
+      );
+      const tb = document.getElementById('phdTableBody');
+      tb.innerHTML = rows.length
+        ? rows.map(r => `<tr><td>${escapeHtml(r.d)}</td><td>${escapeHtml(r.p)}</td><td>${escapeHtml(r.t)}</td><td>${escapeHtml(r.c)}</td><td>${escapeHtml(r.n)}</td></tr>`).join('')
+        : '<tr><td colspan="5" style="text-align:center;color:#718096;">No matching entries logged yet.</td></tr>';
+    }
+    function addPhdRow() {
+      const rows = JSON.parse(localStorage.getItem('cw_phd_rows') || '[]');
+      rows.unshift({
+        d: document.getElementById('phdDistrict').value,
+        p: document.getElementById('phdProv').value,
+        t: document.getElementById('phdTotal').value || '0',
+        c: document.getElementById('phdClosed').value || '0',
+        n: document.getElementById('phdNote').value || '-'
+      });
+      localStorage.setItem('cw_phd_rows', JSON.stringify(rows));
+      document.getElementById('phdNote').value = '';
+      loadPhd();
+    }
+    loadPhd();
+
+    // --- HJS LDCE 2027 Checklist with Search ---
+    function renderLdce() {
+      const done = JSON.parse(localStorage.getItem('cw_ldce_done') || '{}');
+      const q = (document.getElementById('ldceSearch').value || '').toLowerCase();
+      const box = document.getElementById('ldceChecklist');
+      let count = 0;
+      const html = LDCE_TOPICS.map((t, i) => {
+        if (done[i]) count++;
+        if (q && !t.toLowerCase().includes(q)) return '';
+        return `<label class="check-item">
+          <input type="checkbox" ${done[i] ? 'checked' : ''} onchange="toggleLdce(${i}, this.checked)" />
+          <span>${escapeHtml(t)}</span>
+        </label>`;
+      }).join('');
+      box.innerHTML = html || '<p style="font-size:12px;color:#718096;">No modules match your search.</p>';
+      document.getElementById('ldceStats').textContent = `${count} / ${LDCE_TOPICS.length} Modules`;
+      document.getElementById('ldceProgress').style.width = `${Math.round((count / LDCE_TOPICS.length) * 100)}%`;
+    }
+    function toggleLdce(i, val) {
+      const done = JSON.parse(localStorage.getItem('cw_ldce_done') || '{}');
+      done[i] = val;
+      localStorage.setItem('cw_ldce_done', JSON.stringify(done));
+      renderLdce();
+    }
+    renderLdce();
+
+    // --- Vault Backup / Restore ---
+    function exportBackup() {
+      const data = {
+        exportedAt: new Date().toISOString(),
+        lastDraft: localStorage.getItem('cw_last_draft') || '',
+        phdRows: JSON.parse(localStorage.getItem('cw_phd_rows') || '[]'),
+        ldceDone: JSON.parse(localStorage.getItem('cw_ldce_done') || '{}')
+      };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Chambers_Vault_Backup_${localISO}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+      flashStatus('vaultStatus', 'Backup exported to Files.');
+    }
+    function importBackup(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const data = JSON.parse(reader.result);
+        if (data.lastDraft) {
+          localStorage.setItem('cw_last_draft', data.lastDraft);
+          document.getElementById('previewBox').textContent = data.lastDraft;
+        }
+        if (data.phdRows) localStorage.setItem('cw_phd_rows', JSON.stringify(data.phdRows));
+        if (data.ldceDone) localStorage.setItem('cw_ldce_done', JSON.stringify(data.ldceDone));
+        loadPhd(); renderLdce();
+        flashStatus('vaultStatus', 'Vault restored successfully.');
+      };
+      reader.readAsText(file);
+    }
+    function clearAllData() {
+      if (confirm('Erase all saved drafts, PhD rows, and LDCE progress from this device?')) {
+        localStorage.removeItem('cw_last_draft');
+        localStorage.removeItem('cw_phd_rows');
+        localStorage.removeItem('cw_ldce_done');
+        document.getElementById('previewBox').textContent = 'Vault cleared.';
+        loadPhd(); renderLdce();
+        flashStatus('vaultStatus', 'Vault cleared.');
+      }
+    }
+
+    // Restore last draft on load
+    const savedDraft = localStorage.getItem('cw_last_draft');
+    if (savedDraft) document.getElementById('previewBox').textContent = savedDraft;
+  </script>
+</body>
+</html>
