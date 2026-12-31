@@ -1,0 +1,19 @@
+{
+  "name": "Chambers Workbench — ADJ Poonch",
+  "short_name": "Chambers",
+  "description": "Private local-first judicial workbench, PhD CPC tracker, and HJS LDCE 2027 revision vault.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0F1B2D",
+  "theme_color": "#0F1B2D",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='108' fill='%230F1B2D'/%3E%3Ctext x='50%25' y='54%25' font-family='Georgia, serif' font-size='220' fill='%23C9A24B' text-anchor='middle' dominant-baseline='middle'%3ECW%3C/text%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
