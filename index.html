@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Chambers" />
-  <title>Chambers Workbench — Master</title>
+  <title>Chambers Workbench — Multi-AI Master</title>
   <link rel="manifest" href="./manifest.json" />
   <style>
     :root {
@@ -252,7 +252,7 @@
 <header>
   <div>
     <h1>Chambers Workbench</h1>
-    <div class="sub">ADJ Poonch • UID: JK-00162 • AI Hybrid Edition</div>
+    <div class="sub">ADJ Poonch • UID: JK-00162 • Multi-AI Edition</div>
   </div>
   <button class="lock-btn" onclick="lockApp()">Lock</button>
 </header>
@@ -305,6 +305,21 @@
         <option value="chronology">Case Chronology Builder (Date-wise Table/Lines)</option>
       </select>
 
+      <div class="row">
+        <div>
+          <label>AI Provider</label>
+          <select id="activeProvider" onchange="onProviderChange()">
+            <option value="openrouter">OpenRouter (Free Open-Source)</option>
+            <option value="groq">Groq (Fast Open-Weight)</option>
+            <option value="gemini">Google Gemini</option>
+          </select>
+        </div>
+        <div>
+          <label>Active Model</label>
+          <select id="activeModel" onchange="saveModelChoice()"></select>
+        </div>
+      </div>
+
       <label>Load Local File (.txt / .md / .csv / .html / .json)</label>
       <div class="file-box">
         <input type="file" id="fileInput" accept=".txt,.md,.csv,.html,.json" onchange="readLocalFile(event)" />
@@ -315,10 +330,10 @@
       <textarea id="notes" placeholder="Tap iPhone keyboard mic to dictate, paste text, or load a file above..."></textarea>
 
       <div class="btn-grid">
-        <button class="btn-gold btn-full" id="runAiBtn" onclick="runGeminiAI()">Run Gemini AI (Masked, Direct)</button>
+        <button class="btn-gold btn-full" id="runAiBtn" onclick="runActiveAI()">Run AI (Masked, Direct)</button>
         <button class="btn-primary" onclick="generateDraft()">Generate Draft</button>
         <button class="btn-outline" onclick="maskText()">Mask Names / FIRs</button>
-        <button class="btn-soft btn-full" onclick="copyGeminiPrompt()">Mask &amp; Copy Prompt for Gemini App</button>
+        <button class="btn-soft btn-full" onclick="copyGeminiPrompt()">Mask &amp; Copy Prompt for Any AI App</button>
         <button class="btn-soft" onclick="copyOutput()">Copy Draft</button>
         <button class="btn-soft" onclick="exportDoc()">Export .DOC</button>
         <button class="btn-soft" onclick="window.print()">Print / PDF</button>
@@ -328,7 +343,7 @@
 
     <div class="card">
       <h2 class="no-print">Output / Audit Preview <span class="badge" id="outMode">Ready</span></h2>
-      <div id="output">Your AI output, structured draft, or masked Gemini prompt will appear here.</div>
+      <div id="output">Your AI output, structured draft, or masked prompt will appear here.</div>
       <div class="btn-grid no-print">
         <button class="btn-outline btn-full" onclick="saveToVault()">Save Snapshot to Offline Vault</button>
       </div>
@@ -366,18 +381,28 @@
   <!-- TAB 4: VAULT -->
   <section id="tab-vault" class="tab-panel">
     <div class="card">
-      <h2>Private Gemini API Key <span class="badge" id="keyStatus">Not Saved</span></h2>
-      <div class="hint">Saved strictly on this iPhone (localStorage). Never uploaded to GitHub.</div>
-      <label>API Key (from Google AI Studio)</label>
-      <input type="password" id="apiKeyInput" placeholder="AIza..." />
-      <label>Model</label>
-      <select id="modelSelect">
-        <option value="gemini-2.5-flash">gemini-2.5-flash (Fast, Recommended)</option>
-        <option value="gemini-2.5-pro">gemini-2.5-pro (Deep Legal Reasoning)</option>
-      </select>
-      <div class="btn-grid">
-        <button class="btn-primary" onclick="saveApiKey()">Save Key Locally</button>
-        <button class="btn-danger" onclick="clearApiKey()">Remove Key</button>
+      <h2>Private AI API Keys <span class="badge" id="vaultKeySummary">0 Saved</span></h2>
+      <div class="hint">All keys are stored strictly on this iPhone (localStorage). Never uploaded to GitHub.</div>
+
+      <label>OpenRouter Key (openrouter.ai — sk-or-...)</label>
+      <input type="password" id="keyOpenRouter" placeholder="sk-or-v1-..." />
+      <div class="btn-grid" style="margin-top:6px;">
+        <button class="btn-primary" onclick="saveProviderKey('openrouter', 'keyOpenRouter')">Save OpenRouter</button>
+        <button class="btn-danger" onclick="clearProviderKey('openrouter')">Remove</button>
+      </div>
+
+      <label>Groq Key (console.groq.com — gsk_...)</label>
+      <input type="password" id="keyGroq" placeholder="gsk_..." />
+      <div class="btn-grid" style="margin-top:6px;">
+        <button class="btn-primary" onclick="saveProviderKey('groq', 'keyGroq')">Save Groq</button>
+        <button class="btn-danger" onclick="clearProviderKey('groq')">Remove</button>
+      </div>
+
+      <label>Google Gemini Key (aistudio.google.com/apikey — AIza...)</label>
+      <input type="password" id="keyGemini" placeholder="AIza..." />
+      <div class="btn-grid" style="margin-top:6px;">
+        <button class="btn-primary" onclick="saveProviderKey('gemini', 'keyGemini')">Save Gemini</button>
+        <button class="btn-danger" onclick="clearProviderKey('gemini')">Remove</button>
       </div>
     </div>
 
@@ -414,30 +439,81 @@
 
   document.getElementById('phdNotes').value = localStorage.getItem('cw_phd_notes') || '';
   document.getElementById('ldceNotes').value = localStorage.getItem('cw_ldce_notes') || '';
-  document.getElementById('modelSelect').value = localStorage.getItem('cw_gemini_model') || 'gemini-2.5-flash';
+
+  const providerModels = {
+    openrouter: [
+      { id: 'openrouter/free', label: 'openrouter/free (Auto Router)' },
+      { id: 'nvidia/nemotron-3-ultra-550b-a55b:free', label: 'Nemotron 3 Ultra 550B (1M)' },
+      { id: 'z-ai/glm-5.3:free', label: 'GLM-5.3 (1M, Structured)' }
+    ],
+    groq: [
+      { id: 'openai/gpt-oss-120b', label: 'GPT-OSS 120B (Reasoning)' },
+      { id: 'openai/gpt-oss-20b', label: 'GPT-OSS 20B (Fastest)' },
+      { id: 'qwen/qwen3.8-27b', label: 'Qwen 3.8 27B (Chat/Draft)' }
+    ],
+    gemini: [
+      { id: 'gemini-2.5-flash', label: 'gemini-2.5-flash (Fast)' },
+      { id: 'gemini-2.5-pro', label: 'gemini-2.5-pro (Deep)' }
+    ]
+  };
+
+  function keyStorageName(provider) {
+    return 'cw_key_' + provider;
+  }
+
+  function populateModels(provider) {
+    const sel = document.getElementById('activeModel');
+    const saved = localStorage.getItem('cw_model_' + provider);
+    sel.innerHTML = providerModels[provider].map(m =>
+      `<option value="${m.id}">${m.label}</option>`
+    ).join('');
+    if (saved && providerModels[provider].some(m => m.id === saved)) {
+      sel.value = saved;
+    }
+  }
+
+  function onProviderChange() {
+    const p = document.getElementById('activeProvider').value;
+    localStorage.setItem('cw_active_provider', p);
+    populateModels(p);
+    refreshKeyBadges();
+  }
+
+  function saveModelChoice() {
+    const p = document.getElementById('activeProvider').value;
+    localStorage.setItem('cw_model_' + p, document.getElementById('activeModel').value);
+  }
+
+  function saveProviderKey(provider, inputId) {
+    const val = document.getElementById(inputId).value.trim();
+    if (!val) { showToast('Paste your API key first'); return; }
+    localStorage.setItem(keyStorageName(provider), val);
+    document.getElementById(inputId).value = '';
+    localStorage.setItem('cw_active_provider', provider);
+    document.getElementById('activeProvider').value = provider;
+    populateModels(provider);
+    refreshKeyBadges();
+    showToast(provider.toUpperCase() + ' key saved locally');
+  }
+
+  function clearProviderKey(provider) {
+    localStorage.removeItem(keyStorageName(provider));
+    refreshKeyBadges();
+    showToast(provider.toUpperCase() + ' key removed');
+  }
 
   function refreshKeyBadges() {
-    const hasKey = !!(localStorage.getItem('cw_gemini_key') || '').trim();
-    document.getElementById('aiBadge').textContent = hasKey ? 'AI Ready' : 'Key Not Set';
-    document.getElementById('keyStatus').textContent = hasKey ? 'Saved Locally' : 'Not Saved';
+    const p = document.getElementById('activeProvider').value;
+    const activeHasKey = !!(localStorage.getItem(keyStorageName(p)) || '').trim();
+    const total = ['openrouter', 'groq', 'gemini'].filter(x => (localStorage.getItem(keyStorageName(x)) || '').trim()).length;
+    document.getElementById('aiBadge').textContent = activeHasKey ? (p.toUpperCase() + ' Ready') : 'Key Not Set';
+    document.getElementById('vaultKeySummary').textContent = total + ' / 3 Saved';
   }
-  refreshKeyBadges();
 
-  function saveApiKey() {
-    const k = document.getElementById('apiKeyInput').value.trim();
-    const m = document.getElementById('modelSelect').value;
-    if (!k) { showToast('Paste your API key first'); return; }
-    localStorage.setItem('cw_gemini_key', k);
-    localStorage.setItem('cw_gemini_model', m);
-    document.getElementById('apiKeyInput').value = '';
-    refreshKeyBadges();
-    showToast('API Key saved on iPhone');
-  }
-  function clearApiKey() {
-    localStorage.removeItem('cw_gemini_key');
-    refreshKeyBadges();
-    showToast('API Key removed');
-  }
+  const initProvider = localStorage.getItem('cw_active_provider') || 'openrouter';
+  document.getElementById('activeProvider').value = initProvider;
+  populateModels(initProvider);
+  refreshKeyBadges();
 
   function showToast(msg) {
     const t = document.getElementById('toast');
@@ -531,49 +607,71 @@ Masked Case Record / Dictation:
 ${maskedNotes || '[No text entered]'}`;
   }
 
-  async function runGeminiAI() {
-    const apiKey = (localStorage.getItem('cw_gemini_key') || '').trim();
+  async function runActiveAI() {
+    const provider = document.getElementById('activeProvider').value;
+    const model = document.getElementById('activeModel').value;
+    const apiKey = (localStorage.getItem(keyStorageName(provider)) || '').trim();
+
     if (!apiKey) {
-      showToast('Add your API key in Vault first');
+      showToast('Add ' + provider.toUpperCase() + ' key in Vault first');
       switchTab('vault', document.querySelectorAll('nav.bottom-nav button')[3]);
       return;
     }
-    const model = localStorage.getItem('cw_gemini_model') || 'gemini-2.5-flash';
+
     const prompt = buildPromptText();
     const btn = document.getElementById('runAiBtn');
     const out = document.getElementById('output');
 
     btn.disabled = true;
-    btn.textContent = 'Thinking with Gemini...';
-    out.textContent = 'Sending masked prompt directly from your iPhone to Gemini...';
+    btn.textContent = 'Thinking (' + provider.toUpperCase() + ')...';
+    out.textContent = `Sending masked prompt directly from your iPhone to ${provider.toUpperCase()} (${model})...`;
     document.getElementById('outMode').textContent = 'AI Running';
 
     try {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }]
-        })
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        out.textContent = 'API Error: ' + (data.error?.message || res.statusText);
-        document.getElementById('outMode').textContent = 'Error';
-        showToast('API Error — check key');
+      let reply = '';
+      if (provider === 'gemini') {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error?.message || res.statusText);
+        reply = data.candidates?.[0]?.content?.parts?.[0]?.text || 'No response text returned.';
       } else {
-        const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || 'No response text returned.';
-        out.textContent = reply;
-        document.getElementById('outMode').textContent = 'Gemini AI';
-        showToast('Gemini draft ready!');
+        const url = provider === 'openrouter'
+          ? 'https://openrouter.ai/api/v1/chat/completions'
+          : 'https://api.groq.com/openai/v1/chat/completions';
+        const headers = {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + apiKey
+        };
+        if (provider === 'openrouter') {
+          headers['X-Title'] = 'Chambers Workbench';
+        }
+        const res = await fetch(url, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            model,
+            messages: [{ role: 'user', content: prompt }]
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error?.message || res.statusText);
+        reply = data.choices?.[0]?.message?.content || 'No response text returned.';
       }
+
+      out.textContent = reply;
+      document.getElementById('outMode').textContent = provider.toUpperCase();
+      showToast('AI draft ready!');
     } catch (err) {
-      out.textContent = 'Network error: ' + err.message + '\n(Check internet connection.)';
-      document.getElementById('outMode').textContent = 'Offline';
-      showToast('Network error');
+      out.textContent = `Error (${provider.toUpperCase()}): ${err.message}\n\nCheck your API key in Vault, daily limit, or internet connection.`;
+      document.getElementById('outMode').textContent = 'Error';
+      showToast('API Error — see preview');
     } finally {
       btn.disabled = false;
-      btn.textContent = 'Run Gemini AI (Masked, Direct)';
+      btn.textContent = 'Run AI (Masked, Direct)';
     }
   }
 
@@ -616,7 +714,7 @@ ${maskedNotes || '[No text entered]'}`;
   function copyGeminiPrompt() {
     const prompt = buildPromptText();
     document.getElementById('output').textContent = prompt;
-    document.getElementById('outMode').textContent = 'Gemini Prompt';
+    document.getElementById('outMode').textContent = 'Prompt Ready';
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(prompt).then(() => showToast('Masked prompt copied!'));
     } else {
